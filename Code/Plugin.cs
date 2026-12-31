@@ -2,30 +2,23 @@ using System;
 using BepInEx;
 using RoR2;
 using R2API;
-using MiscFixes.Modules;
+using MonoDetour;
+using MonoDetour.HookGen;
+namespace ConfigurableLunarRuin;
 
-namespace LunarRuinDamageNerf
+
+[BepInAutoPlugin]
+[BepInDependency(LanguageAPI.PluginGUID, BepInDependency.DependencyFlags.HardDependency)]
+public partial class Plugin : BaseUnityPlugin
 {
-    [BepInPlugin(PluginGUID, PluginName, PluginVersion)]
-    [BepInDependency(LanguageAPI.PluginGUID, BepInDependency.DependencyFlags.HardDependency)]
-    public class Plugin : BaseUnityPlugin
+    public void Awake()
     {
-        public const string PluginGUID = PluginAuthor + "." + PluginName;
-        public const string PluginAuthor = "LordVGames";
-        public const string PluginName = "LunarRuinDamageNerf";
-        public const string PluginVersion = "1.1.1";
-        public void Awake()
+        Log.Init(Logger);
+        ConfigOptions.BindConfigOptions(Config);
+        MonoDetourManager.InvokeHookInitializers(typeof(Plugin).Assembly);
+        RoR2Application.onLoad += () =>
         {
-            Log.Init(Logger);
-            ConfigOptions.BindConfigOptions(Config);
-            Config.WipeConfig();
-            ILHooks.Setup();
-            On.RoR2.UI.CharacterSelectController.Awake += Main.CharacterSelectController_Awake;
-            On.RoR2.UI.CharacterSelectController.OnDisable += Main.CharacterSelectController_OnDisable;
-            RoR2Application.onLoad += () =>
-            {
-                Main.UpdateLunarRuinDescription();
-            };
-        }
+            Main.UpdateLunarRuinDescription();
+        };
     }
 }

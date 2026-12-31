@@ -1,12 +1,10 @@
 {
-	"name": "LunarRuinDamageNerf",
-	"version_number": "1.1.1",
-	"website_url": "https://github.com/LordVGames/LunarRuinDamageNerf",
-	"description": "Adds many config options that allows you to nerf lunar ruin's damage boost. Comes pre-configured for better balance!",
+	"name": "ConfigurableLunarRuin",
+	"version_number": "1.1.4",
+	"website_url": "https://github.com/LordVGames/ConfigurableLunarRuin",
+	"description": "Adds many config options that allows you to nerf lunar ruin's damage boost.",
 	"dependencies": [
-		"bbepis-BepInExPack-5.4.2117",
-		"RiskofThunder-HookGenPatcher-1.2.5",
-		"RiskofThunder-R2API_Language-1.0.1",
-		"MonoDetour-MonoDetour_BepInEx_5-0.6.13"
+		"MonoDetour-MonoDetour_BepInEx_5-0.7.1901",
+		"RiskofThunder-R2API_Language-1.1.0"
 	]
 }

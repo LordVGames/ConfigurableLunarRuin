@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Linq;
@@ -14,146 +14,79 @@ using MonoDetour;
 using MonoDetour.HookGen;
 using MonoDetour.DetourTypes;
 using MonoDetour.Cil;
+namespace ConfigurableLunarRuin;
 
-namespace LunarRuinDamageNerf
+
+internal static class ILHooks
 {
-    internal static class ILHooks
+    [MonoDetourTargets(typeof(HealthComponent))]
+    private static class LunarRuinEdit
     {
+        [MonoDetourHookInitialize]
         internal static void Setup()
         {
-            LunarRuinEdit.Setup();
-            // TODO find where the hidden dot actually comes from
-            // because rn i just hooked where lunar ruin is applied
-            //LunarRuinHiddenDotEdit.Setup();
+            Mdh.RoR2.HealthComponent.TakeDamageProcess.ILHook(DoEdit);
+        }
+
+        private static void DoEdit(ILManipulationInfo info)
+        {
+            ILWeaver w = new(info);
+            ILLabel skipOriginalDamageCalc = w.DefineLabel();
+            int lunarRuinBuffCountILVariableNumber = 40;
+            Instruction startOfVanillaLine = null!;
+            Instruction endOfVanillaLine = null!;
+
+
+
+            // going to line:
+            // num3 *= 1f + 0.1f * num5;
+            // might as well match for the entire IL for the line since we need parts from the start and end of it
+            w.MatchRelaxed(
+                x => x.MatchLdloc(out _) && w.SetInstructionTo(ref startOfVanillaLine, x),
+                x => x.MatchLdcR4(1),
+                x => x.MatchLdcR4(0.1f),
+                x => x.MatchLdloc(out lunarRuinBuffCountILVariableNumber),
+                x => x.MatchMul(),
+                x => x.MatchAdd(),
+                x => x.MatchMul() && w.SetCurrentTo(x),
+                x => x.MatchStloc(out _) && w.SetInstructionTo(ref endOfVanillaLine, x)
+            ).ThrowIfFailure()
+            .InsertBeforeCurrent(
+                w.Create(OpCodes.Ldarg_0),
+                w.Create(OpCodes.Ldarg_1),
+                w.Create(OpCodes.Ldloc, lunarRuinBuffCountILVariableNumber),
+                w.CreateCall(ChangeDamageIncrease)
+            );
+            //w.InsertBranchOver(startOfVanillaLine, endOfVanillaLine);
         }
 
 
-
-        [MonoDetourTargets(typeof(HealthComponent))]
-        private static class LunarRuinEdit
+        private static float ChangeDamageIncrease(float oldValue, HealthComponent healthComponent, DamageInfo damageInfo, float lunarRuinCount)
         {
-            private const int LunarRuinDamageIncreaseILVariableNumber = 28;
+            float finalDamageIncrease;
 
 
-
-            [MonoDetourHookInitialize]
-            internal static void Setup()
+            float lunarRuinDamageBuff = ConfigOptions.DamageIncreasePerLunarRuin.Value * lunarRuinCount;
+            if (ConfigOptions.EnableDiminishingDamage.Value)
             {
-                MonoDetourHooks.RoR2.HealthComponent.TakeDamageProcess.ILHook(DoEdit);
+                finalDamageIncrease = Main.GetHyperbolic(ConfigOptions.DamageIncreasePerLunarRuin.Value, ConfigOptions.LunarRuinDamageCap.Value, lunarRuinDamageBuff);
+            }
+            else if (ConfigOptions.LunarRuinDamageCap.Value != -1)
+            {
+                finalDamageIncrease = MathF.Min(lunarRuinDamageBuff, ConfigOptions.LunarRuinDamageCap.Value);
+            }
+            else
+            {
+                finalDamageIncrease = lunarRuinDamageBuff;
             }
 
 
-
-            private static void DoEdit(ILManipulationInfo info)
+            if (ConfigOptions.EnableLoggingDamageIncrease.Value)
             {
-                ILWeaver w = new(info);
-                ILLabel skipOriginalDamageCalc = w.DefineLabel();
-
-
-                // going before line:
-                // float num2 = (float)this.body.GetBuffCount(DLC2Content.Buffs.lunarruin) * 0.1f;
-                w.MatchRelaxed(
-                    x => x.MatchLdarg(0) && w.SetCurrentTo(x),
-                    x => x.MatchLdfld<HealthComponent>("body"),
-                    x => x.MatchLdsfld("RoR2.DLC2Content/Buffs", "lunarruin"),
-                    x => x.MatchCallvirt<CharacterBody>("GetBuffCount")
-                ).ThrowIfFailure()
-                .InsertBeforeCurrent(
-                    w.Create(OpCodes.Ldarg_0),
-                    w.Create(OpCodes.Ldarg_1),
-                    w.CreateCall(ChangeDamageIncrease),
-                    w.Create(OpCodes.Stloc, LunarRuinDamageIncreaseILVariableNumber),
-                    w.Create(OpCodes.Br, skipOriginalDamageCalc)
-                );
-
-
-                // going after line:
-                // float num2 = (float)this.body.GetBuffCount(DLC2Content.Buffs.lunarruin) * 0.1f;
-                w.MatchRelaxed(
-                    x => x.MatchLdcR4(0.1f),
-                    x => x.MatchMul(),
-                    x => x.MatchStloc(LunarRuinDamageIncreaseILVariableNumber) && w.SetCurrentTo(x)
-                ).ThrowIfFailure()
-                .MarkLabelToCurrentNext(skipOriginalDamageCalc);
+                Log.Info($"Lunar ruin's damage increase went from +{(lunarRuinCount * 0.1f) * 100}% to +{finalDamageIncrease}%");
             }
-
-            private static float ChangeDamageIncrease(HealthComponent healthComponent, DamageInfo damageInfo)
-            {
-                float finalDamageIncrease;
-                int lunarRuinCount = healthComponent.body.GetBuffCount(DLC2Content.Buffs.lunarruin);
-
-                // could make this better but idc rn
-                if (ConfigOptions.DamageIncreaseForSkillsOnly.Value && !damageInfo.damageType.IsDamageSourceSkillBased)
-                {
-                    finalDamageIncrease = 0;
-                }
-                else
-                {
-                    float lunarRuinDamageBuff = ConfigOptions.DamageIncreasePerLunarRuin.Value * lunarRuinCount;
-                    if (ConfigOptions.EnableDiminishingDamage.Value)
-                    {
-                        finalDamageIncrease = Main.GetHyperbolic(ConfigOptions.DamageIncreasePerLunarRuin.Value, ConfigOptions.LunarRuinDamageCap.Value, lunarRuinDamageBuff);
-                    }
-                    else if (ConfigOptions.LunarRuinDamageCap.Value != -1)
-                    {
-                        finalDamageIncrease = MathF.Min(lunarRuinDamageBuff, ConfigOptions.LunarRuinDamageCap.Value);
-                    }
-                    else
-                    {
-                        finalDamageIncrease = lunarRuinDamageBuff;
-                    }
-                }
-
-
-                if (ConfigOptions.EnableLoggingDamageIncrease.Value)
-                {
-                    Log.Info($"Lunar ruin's damage increase went from +{(lunarRuinCount * 0.1f) * 100}% to +{finalDamageIncrease}%");
-                }
-                // returned value needs to be a percentage of 1
-                return finalDamageIncrease *= 0.01f;
-            }
+            // returned value needs to be a percentage of 1
+            return 1 + (finalDamageIncrease * 0.01f);
         }
-
-
-        /*[MonoDetourTargets(typeof(GlobalEventManager))]
-        private static class LunarRuinHiddenDotEdit
-        {
-            [MonoDetourHookInitialize]
-            internal static void Setup()
-            {
-                MonoDetourHooks.RoR2.GlobalEventManager.ProcessHitEnemy.ILHook(DoEdit);
-            }
-
-
-
-            private static void DoEdit(ILManipulationInfo info)
-            {
-                ILWeaver w = new(info);
-                ILLabel skipInflictStupidDot = w.DefineLabel();
-
-
-                // going before line:
-                // DotController.InflictDot(characterBody2.gameObject, damageInfo.attacker, DotController.DotIndex.LunarRuin, 5f, 1f, null);
-                w.MatchRelaxed(
-                    x => x.MatchBr(out skipInflictStupidDot),
-                    x => x.MatchLdloc(1) && w.SetCurrentTo(x),
-                    x => x.MatchCallvirt<Component>("get_gameObject"),
-                    x => x.MatchLdarg(1),
-                    x => x.MatchLdfld<DamageInfo>("attacker"),
-                    x => x.MatchLdcI4(9),
-                    x => x.MatchLdcR4(5),
-                    x => x.MatchLdcR4(1)
-                ).ThrowIfFailure()
-                .InsertBeforeCurrentStealLabels(
-                    w.CreateCall(PutConfigOptionOnStack),
-                    w.Create(OpCodes.Brfalse, skipInflictStupidDot)
-                );
-            }
-
-            private static bool PutConfigOptionOnStack()
-            {
-                return ConfigOptions.AllowHiddenDot.Value;
-            }
-        }*/
     }
 }

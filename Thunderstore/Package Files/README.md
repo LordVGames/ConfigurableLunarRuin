@@ -1,6 +1,6 @@
 # LunarRuinDamageNerf
 
-False son's lunar ruin from the start was almost too good when stacked a bunch, and now with the new + rebalanced skills it's much easier to spam lunar ruin and get what's practically a free win on any tanky enemy. To fix that (or at least make it not as absurd), this mod makes it so that each stack of lunar ruin adds less and less of a damage increase.
+False son's lunar ruin can add a ton of free damage later on in a run (especially in multiplayer) as it becomes easier to stack onto an enemy. To fix that (or at least make it not as absurd), this mod adds some options to let you nerf/configure lunar ruin's damage boost.
 
 The following values are configurable (in-game if you have [Risk Of Options](https://thunderstore.io/package/Rune580/Risk_Of_Options/) installed):
 - Make lunar ruin's damage increase only apply to damage from skills
