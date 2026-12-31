@@ -1,10 +1,8 @@
-# LunarRuinDamageNerf
+# ConfigurableLunarRuin
 
 False son's lunar ruin can add a ton of free damage later on in a run (especially in multiplayer) as it becomes easier to stack onto an enemy. To fix that (or at least make it not as absurd), this mod adds some options to let you nerf/configure lunar ruin's damage boost.
 
 The following values are configurable (in-game if you have [Risk Of Options](https://thunderstore.io/package/Rune580/Risk_Of_Options/) installed):
-- Make lunar ruin's damage increase only apply to damage from skills
-- - This is to prevent the damage increase from applying multiple times due to procs also receiving the damage bonus.
 - Damage increase per lunar ruin
 - - Set to 10% by default like in vanilla, but with the other features of the mod it isn't really.
 - Diminishing/hyperbolic scaling for stacking lunar ruin's damage
